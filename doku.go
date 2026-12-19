@@ -11,7 +11,8 @@ import (
 	"crypto/x509"
 	"encoding/base64"
 	"encoding/hex"
-	"encoding/json"
+	"encoding/json/jsontext"
+	"encoding/json/v2"
 	"encoding/pem"
 	"errors"
 	"fmt"
@@ -95,7 +96,7 @@ func (s *server) dokuCreateVA(w http.ResponseWriter, r *http.Request) {
 		AdditionalInfo     map[string]any `json:"additionalInfo"`
 		ExpiredDate        string         `json:"expiredDate"`
 	}
-	if err := json.NewDecoder(r.Body).Decode(&body); err != nil {
+	if err := json.UnmarshalRead(r.Body, &body); err != nil {
 		dokuError(w, http.StatusBadRequest, "4002701", "Invalid Field Format")
 		return
 	}
@@ -148,7 +149,7 @@ func (s *server) dokuDeleteVA(w http.ResponseWriter, r *http.Request) {
 		VirtualAccountNo string `json:"virtualAccountNo"`
 		TrxID            string `json:"trxId"`
 	}
-	if err := json.NewDecoder(r.Body).Decode(&body); err != nil {
+	if err := json.UnmarshalRead(r.Body, &body); err != nil {
 		dokuError(w, http.StatusBadRequest, "4003101", "Invalid Field Format")
 		return
 	}
@@ -224,9 +225,9 @@ func (s *server) dokuNotify(p *payment) error {
 		return err
 	}
 	timestamp = time.Now().In(dokuWIB).Format(dokuTimestamp)
-	var minified bytes.Buffer
-	_ = json.Compact(&minified, body)
-	bodyDigest := sha256.Sum256(minified.Bytes())
+	minified := jsontext.Value(bytes.Clone(body))
+	_ = minified.Compact()
+	bodyDigest := sha256.Sum256(minified)
 	mac := hmac.New(sha512.New, []byte(s.cfg.dokuSecretKey))
 	mac.Write([]byte(http.MethodPost + ":" + notifyURL.Path + ":" + token.AccessToken + ":" + hex.EncodeToString(bodyDigest[:]) + ":" + timestamp))
 	_, _, err = s.webhooks.send(gatewayDoku, "payment-notification", http.MethodPost, s.cfg.dokuNotificationURL, map[string]string{

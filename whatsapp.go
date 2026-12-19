@@ -4,7 +4,7 @@ import (
 	"crypto/hmac"
 	"crypto/sha256"
 	"encoding/hex"
-	"encoding/json"
+	"encoding/json/v2"
 	"errors"
 	"net/http"
 	"strconv"
@@ -47,7 +47,7 @@ func (s *server) whatsappSendMessage(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	var body whatsappSendBody
-	if err := json.NewDecoder(r.Body).Decode(&body); err != nil {
+	if err := json.UnmarshalRead(r.Body, &body); err != nil {
 		whatsappError(w, http.StatusBadRequest, 100, "Invalid parameter: "+err.Error())
 		return
 	}

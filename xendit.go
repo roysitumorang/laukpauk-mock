@@ -1,7 +1,7 @@
 package main
 
 import (
-	"encoding/json"
+	"encoding/json/v2"
 	"net/http"
 	"strings"
 	"time"
@@ -40,7 +40,7 @@ func (s *server) xenditCreatePaymentRequest(w http.ResponseWriter, r *http.Reque
 		return
 	}
 	var body xenditPaymentRequestBody
-	if err := json.NewDecoder(r.Body).Decode(&body); err != nil {
+	if err := json.UnmarshalRead(r.Body, &body); err != nil {
 		xenditError(w, http.StatusBadRequest, "API_VALIDATION_ERROR", err.Error())
 		return
 	}
@@ -188,5 +188,5 @@ func (s *server) xenditWebhook(p *payment) error {
 func writeJSON(w http.ResponseWriter, status int, value any) {
 	w.Header().Set("Content-Type", "application/json")
 	w.WriteHeader(status)
-	_ = json.NewEncoder(w).Encode(value)
+	_ = json.MarshalWrite(w, value)
 }

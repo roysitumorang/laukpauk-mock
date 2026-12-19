@@ -16,7 +16,7 @@ memory, so a restart starts empty.
 
 ## Install
 
-You need Go 1.24 or newer (or Docker) and `openssl`.
+You need Go 1.27 or newer (the mock uses `encoding/json/v2`) (or Docker) and `openssl`.
 
 ```sh
 git clone -b dev https://github.com/roysitumorang/laukpauk-mock.git

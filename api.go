@@ -1,7 +1,7 @@
 package main
 
 import (
-	"encoding/json"
+	"encoding/json/v2"
 	"errors"
 	"net/http"
 )
@@ -43,7 +43,7 @@ func (s *server) apiPaymentAction(w http.ResponseWriter, r *http.Request) {
 	var body struct {
 		FailureReason string `json:"failure_reason"`
 	}
-	_ = json.NewDecoder(r.Body).Decode(&body)
+	_ = json.UnmarshalRead(r.Body, &body)
 	err := s.settle(r.PathValue("id"), status, body.FailureReason)
 	switch {
 	case errors.Is(err, errNotFound):
@@ -75,7 +75,7 @@ func (s *server) apiWhatsappInbound(w http.ResponseWriter, r *http.Request) {
 		From string `json:"from"`
 		Text string `json:"text"`
 	}
-	if err := json.NewDecoder(r.Body).Decode(&body); err != nil {
+	if err := json.UnmarshalRead(r.Body, &body); err != nil {
 		writeJSON(w, http.StatusBadRequest, map[string]string{"message": err.Error()})
 		return
 	}

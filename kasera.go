@@ -4,7 +4,7 @@ import (
 	"crypto/hmac"
 	"crypto/sha256"
 	"encoding/hex"
-	"encoding/json"
+	"encoding/json/v2"
 	"net/http"
 	"strconv"
 	"strings"
@@ -67,7 +67,7 @@ func (s *server) kaseraCreateTransaction(w http.ResponseWriter, r *http.Request)
 			Phone string `json:"phone"`
 		} `json:"customer"`
 	}
-	if err := json.NewDecoder(r.Body).Decode(&body); err != nil {
+	if err := json.UnmarshalRead(r.Body, &body); err != nil {
 		kaseraError(w, http.StatusBadRequest, "invalid_request", err.Error())
 		return
 	}
@@ -158,7 +158,7 @@ func (s *server) kaseraSimulatePayment(w http.ResponseWriter, r *http.Request) {
 	var body struct {
 		Outcome string `json:"outcome"`
 	}
-	_ = json.NewDecoder(r.Body).Decode(&body)
+	_ = json.UnmarshalRead(r.Body, &body)
 	p, err := s.store.findPayment(func(p *payment) bool { return p.Gateway == gatewayKasera && p.Token == r.PathValue("token") })
 	if err != nil {
 		kaseraError(w, http.StatusNotFound, "not_found", "checkout not found")
