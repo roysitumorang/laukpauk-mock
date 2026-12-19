@@ -32,3 +32,7 @@ go.work.sum
 # Editor/IDE
 # .idea/
 # .vscode/
+
+# the built binary and generated keys
+/laukpauk-mock
+keys/
