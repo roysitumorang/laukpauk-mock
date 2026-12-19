@@ -97,5 +97,6 @@ func (s *server) apiWebhooks(w http.ResponseWriter, _ *http.Request) {
 
 func (s *server) apiReset(w http.ResponseWriter, _ *http.Request) {
 	s.store.reset()
+	s.telegram.reset()
 	w.WriteHeader(http.StatusNoContent)
 }

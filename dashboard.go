@@ -83,6 +83,18 @@ var dashboardTemplate = template.Must(template.New("dashboard").Funcs(pageFuncs)
 <td>{{.Text}}</td><td>{{.Status}}</td></tr>{{end}}</table>{{end}}
 </section>
 
+<section><h2>Telegram</h2>
+<form method="post" action="/dashboard/telegram/inbound">
+<p class="muted">Write to the bot as a user: the code from the app (or <code>/start 123456</code>), then share the contact when the bot asks.</p>
+<input name="phone" placeholder="Phone, e.g. 6281234567890" required>
+<input name="text" placeholder="Text, e.g. /start 123456" size="30">
+<button class="primary">Send text</button>
+<button name="share_contact" value="1">Share contact</button></form>
+{{if .Telegram}}<table style="margin-top:12px"><tr><th>Time</th><th>Direction</th><th>Phone</th><th>Text</th></tr>
+{{range .Telegram}}<tr><td>{{clock .CreatedAt}}</td><td>{{.Direction}}</td><td>{{.Phone}}</td>
+<td>{{if .Contact}}shared contact {{.Contact}}{{else}}{{.Text}}{{end}}{{if .AsksContact}} <span class="muted">[button: {{.ButtonText}}]</span>{{end}}{{if .WebhookError}}<div class="status failed">{{.WebhookError}}</div>{{end}}</td></tr>{{end}}</table>{{end}}
+</section>
+
 <section><h2>Webhooks sent to the backend</h2>
 {{if .Webhooks}}<table><tr><th>Time</th><th>Service</th><th>Event</th><th>URL</th><th>Answer</th></tr>
 {{range .Webhooks}}<tr><td>{{clock .At}}</td><td>{{.Gateway}}</td><td>{{.Event}}</td><td><code>{{.URL}}</code></td>
@@ -98,6 +110,7 @@ func (s *server) dashboard(w http.ResponseWriter, r *http.Request) {
 		"FlashError": r.URL.Query().Get("error") == "1",
 		"Payments":   s.store.allPayments(),
 		"Messages":   s.store.allMessages(""),
+		"Telegram":   s.telegram.all(""),
 		"Webhooks":   s.store.allWebhooks(),
 	})
 }
@@ -150,6 +163,7 @@ func (s *server) dashboardWhatsappInbound(w http.ResponseWriter, r *http.Request
 
 func (s *server) dashboardReset(w http.ResponseWriter, r *http.Request) {
 	s.store.reset()
+	s.telegram.reset()
 	redirectBack(w, r, "Cleared.", false)
 }
 

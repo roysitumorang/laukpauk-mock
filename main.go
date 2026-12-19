@@ -1,5 +1,5 @@
 // laukpauk-mock stands in for the outside services the laukpauk backend calls in development: the payment gateways
-// Xendit, Kasera Pay and DOKU, and the WhatsApp Cloud API. It answers their API calls, keeps what it was sent in
+// Xendit, Kasera Pay and DOKU, the WhatsApp Cloud API and the Telegram Bot API. It answers their API calls, keeps what it was sent in
 // memory, and sends their webhooks back to the backend, signed the way the backend checks them. A dashboard at / and a
 // JSON API under /mock pay, fail or expire payments and send WhatsApp messages from a user.
 package main
@@ -42,6 +42,9 @@ type config struct {
 	whatsappDisplayNumber string
 	whatsappAutoStatus    bool // send sent and delivered statuses for every message
 
+	telegramWebhookURL  string
+	telegramSecretToken string // backend TELEGRAM_WEBHOOK_SECRET_TOKEN
+
 	autoExpire bool // expire pending payments past their expiry and tell the backend
 }
 
@@ -64,6 +67,8 @@ func loadConfig() (*config, error) {
 		whatsappPhoneNumberID: cmp.Or(os.Getenv("WHATSAPP_PHONE_NUMBER_ID"), "100000000000001"),
 		whatsappDisplayNumber: cmp.Or(os.Getenv("WHATSAPP_DISPLAY_PHONE_NUMBER"), "6281100000000"),
 		whatsappAutoStatus:    os.Getenv("WHATSAPP_AUTO_STATUS") != "0",
+		telegramWebhookURL:    cmp.Or(os.Getenv("TELEGRAM_WEBHOOK_URL"), backendURL+"/v1/telegram/webhook"),
+		telegramSecretToken:   os.Getenv("TELEGRAM_WEBHOOK_SECRET_TOKEN"),
 		autoExpire:            os.Getenv("AUTO_EXPIRE") != "0",
 	}
 	if value := os.Getenv("DOKU_PRIVATE_KEY"); value != "" {
@@ -100,6 +105,7 @@ type server struct {
 	cfg      *config
 	store    *store
 	webhooks *webhookSender
+	telegram *telegramBot
 	logger   *slog.Logger
 }
 
@@ -117,6 +123,7 @@ func main() {
 		os.Exit(1)
 	}
 	s := &server{cfg: cfg, store: newStore(), logger: logger}
+	s.telegram = &telegramBot{webhookURL: cfg.telegramWebhookURL, secretToken: cfg.telegramSecretToken}
 	s.webhooks = newWebhookSender(s.store, logger)
 	for _, warning := range s.configWarnings() {
 		logger.Warn(warning)
@@ -162,6 +169,9 @@ func (s *server) configWarnings() []string {
 	if s.cfg.whatsappAppSecret == "" {
 		warnings = append(warnings, "WHATSAPP_APP_SECRET is empty: the backend will refuse WhatsApp webhooks")
 	}
+	if s.cfg.telegramSecretToken == "" {
+		warnings = append(warnings, "TELEGRAM_WEBHOOK_SECRET_TOKEN is empty: the backend will refuse Telegram updates until its set_webhook sets one")
+	}
 	return warnings
 }
 
@@ -186,18 +196,24 @@ func (s *server) routes(mux *http.ServeMux) {
 	// WhatsApp Cloud API
 	mux.HandleFunc("POST /{version}/{phoneNumberID}/messages", s.whatsappSendMessage)
 
+	// Telegram Bot API (POST /bot<token>/<method>)
+	mux.HandleFunc("POST /{bot}/{method}", s.telegramMethod)
+
 	// the mock's own API and dashboard
 	mux.HandleFunc("GET /mock/payments", s.apiPayments)
 	mux.HandleFunc("GET /mock/payments/{id}", s.apiPayment)
 	mux.HandleFunc("POST /mock/payments/{id}/{action}", s.apiPaymentAction)
 	mux.HandleFunc("GET /mock/whatsapp/messages", s.apiWhatsappMessages)
 	mux.HandleFunc("POST /mock/whatsapp/inbound", s.apiWhatsappInbound)
+	mux.HandleFunc("GET /mock/telegram/messages", s.apiTelegramMessages)
+	mux.HandleFunc("POST /mock/telegram/inbound", s.apiTelegramInbound)
 	mux.HandleFunc("GET /mock/webhooks", s.apiWebhooks)
 	mux.HandleFunc("POST /mock/reset", s.apiReset)
 	mux.HandleFunc("GET /healthz", func(w http.ResponseWriter, _ *http.Request) { _, _ = w.Write([]byte("ok")) })
 	mux.HandleFunc("GET /{$}", s.dashboard)
 	mux.HandleFunc("POST /dashboard/payments/{id}/{action}", s.dashboardPaymentAction)
 	mux.HandleFunc("POST /dashboard/whatsapp/inbound", s.dashboardWhatsappInbound)
+	mux.HandleFunc("POST /dashboard/telegram/inbound", s.dashboardTelegramInbound)
 	mux.HandleFunc("POST /dashboard/reset", s.dashboardReset)
 }
 
