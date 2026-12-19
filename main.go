@@ -9,6 +9,7 @@ import (
 	"context"
 	"crypto/rsa"
 	"errors"
+	"io/fs"
 	"log/slog"
 	"net/http"
 	"os"
@@ -72,15 +73,18 @@ func loadConfig() (*config, error) {
 		}
 		c.dokuPrivateKey = key
 	} else if path := os.Getenv("DOKU_PRIVATE_KEY_FILE"); path != "" {
+		// a missing file only leaves DOKU notifications off (warned at startup); run make keys to create it
 		data, err := os.ReadFile(path)
-		if err != nil {
+		if err != nil && !errors.Is(err, fs.ErrNotExist) {
 			return nil, errors.New("DOKU_PRIVATE_KEY_FILE: " + err.Error())
 		}
-		key, err := parseRSAPrivateKey(string(data))
-		if err != nil {
-			return nil, errors.New("DOKU_PRIVATE_KEY_FILE: " + err.Error())
+		if err == nil {
+			key, err := parseRSAPrivateKey(string(data))
+			if err != nil {
+				return nil, errors.New("DOKU_PRIVATE_KEY_FILE: " + err.Error())
+			}
+			c.dokuPrivateKey = key
 		}
-		c.dokuPrivateKey = key
 	}
 	return c, nil
 }
@@ -101,6 +105,12 @@ type server struct {
 
 func main() {
 	logger := slog.New(slog.NewTextHandler(os.Stdout, nil))
+	// .env in the working directory, or the file MOCK_ENV_FILE names
+	envFile := cmp.Or(os.Getenv("MOCK_ENV_FILE"), ".env")
+	if err := loadDotEnv(envFile); err != nil {
+		logger.Error(envFile + ": " + err.Error())
+		os.Exit(1)
+	}
 	cfg, err := loadConfig()
 	if err != nil {
 		logger.Error(err.Error())
@@ -147,7 +157,7 @@ func (s *server) configWarnings() []string {
 		warnings = append(warnings, "KASERA_WEBHOOK_SECRET is empty: the backend will refuse Kasera webhooks")
 	}
 	if s.cfg.dokuClientID == "" || s.cfg.dokuSecretKey == "" || s.cfg.dokuPrivateKey == nil {
-		warnings = append(warnings, "DOKU_CLIENT_ID, DOKU_SECRET_KEY and DOKU_PRIVATE_KEY(_FILE) are needed to notify DOKU payments")
+		warnings = append(warnings, "DOKU_CLIENT_ID, DOKU_SECRET_KEY and DOKU_PRIVATE_KEY(_FILE) are needed to notify DOKU payments (make keys creates the key file)")
 	}
 	if s.cfg.whatsappAppSecret == "" {
 		warnings = append(warnings, "WHATSAPP_APP_SECRET is empty: the backend will refuse WhatsApp webhooks")

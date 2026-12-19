@@ -36,11 +36,13 @@ make keys
 Pick one:
 
 ```sh
-make run            # build and start with the settings in .env
+make run            # build and start; the mock reads .env itself
 docker compose up   # or in Docker; the backend on the host is reached at host.docker.internal
 ```
 
-The mock listens on `:8090`. The dashboard is at http://localhost:8090/.
+The mock reads `.env` from the folder it runs in (`MOCK_ENV_FILE` names another file), so `go run .` and
+`./laukpauk-mock` work too. A variable already set in the environment wins over the file. It listens on `:8090`; the
+dashboard is at http://localhost:8090/.
 
 ## Point the backend at the mock
 

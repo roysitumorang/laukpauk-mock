@@ -1,8 +1,8 @@
 .PHONY: run build test keys docker
 
-# run: build and start the mock with the settings in .env
+# run: build and start the mock (it reads .env itself)
 run: build
-	set -a; [ -f .env ] && . ./.env; set +a; ./laukpauk-mock
+	./laukpauk-mock
 
 build:
 	go build -o laukpauk-mock .
