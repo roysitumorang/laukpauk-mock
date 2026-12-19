@@ -41,7 +41,9 @@ func (q *webhookSender) send(gateway, event, method, url string, headers map[str
 		q.logger.Warn("webhook", "gateway", gateway, "event", event, "error", err)
 		return 0, nil, err
 	}
-	defer resp.Body.Close()
+	defer func() {
+		_ = resp.Body.Close()
+	}()
 	answer, _ := io.ReadAll(io.LimitReader(resp.Body, 64<<10))
 	entry.Status = resp.StatusCode
 	entry.Response = truncate(string(answer), 500)
