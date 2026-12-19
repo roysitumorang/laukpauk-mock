@@ -133,9 +133,9 @@ func (q *store) payment(id string) (*payment, error) {
 func (q *store) findPayment(match func(*payment) bool) (*payment, error) {
 	q.mu.Lock()
 	defer q.mu.Unlock()
-	for i := len(q.payments) - 1; i >= 0; i-- {
-		if match(q.payments[i]) {
-			copied := *q.payments[i]
+	for _, v := range slices.Backward(q.payments) {
+		if match(v) {
+			copied := *v
 			return &copied, nil
 		}
 	}
@@ -167,8 +167,8 @@ func (q *store) allPayments() []payment {
 	q.mu.Lock()
 	defer q.mu.Unlock()
 	list := make([]payment, 0, len(q.payments))
-	for i := len(q.payments) - 1; i >= 0; i-- {
-		list = append(list, *q.payments[i])
+	for _, v := range slices.Backward(q.payments) {
+		list = append(list, *v)
 	}
 	return list
 }
@@ -208,8 +208,8 @@ func (q *store) allMessages(phone string) []whatsappMessage {
 	q.mu.Lock()
 	defer q.mu.Unlock()
 	list := make([]whatsappMessage, 0, len(q.messages))
-	for i := len(q.messages) - 1; i >= 0; i-- {
-		m := q.messages[i]
+	for _, m := range slices.Backward(q.messages) {
+
 		if phone != "" && m.To != phone && m.From != phone {
 			continue
 		}
@@ -231,8 +231,8 @@ func (q *store) allWebhooks() []webhookLog {
 	q.mu.Lock()
 	defer q.mu.Unlock()
 	list := make([]webhookLog, 0, len(q.webhooks))
-	for i := len(q.webhooks) - 1; i >= 0; i-- {
-		list = append(list, q.webhooks[i])
+	for _, v := range slices.Backward(q.webhooks) {
+		list = append(list, v)
 	}
 	return list
 }

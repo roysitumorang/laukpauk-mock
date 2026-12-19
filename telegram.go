@@ -4,6 +4,7 @@ import (
 	"encoding/json/v2"
 	"errors"
 	"net/http"
+	"slices"
 	"strconv"
 	"strings"
 	"sync"
@@ -76,9 +77,9 @@ func (q *telegramBot) all(phone string) []telegramMessage {
 	q.mu.Lock()
 	defer q.mu.Unlock()
 	list := make([]telegramMessage, 0, len(q.messages))
-	for i := len(q.messages) - 1; i >= 0; i-- {
-		if phone == "" || q.messages[i].Phone == phone {
-			list = append(list, *q.messages[i])
+	for _, v := range slices.Backward(q.messages) {
+		if phone == "" || v.Phone == phone {
+			list = append(list, *v)
 		}
 	}
 	return list
