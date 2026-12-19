@@ -12,8 +12,9 @@ development and testing:
 | Telegram Bot API | `sendMessage` (with the "share contact" button), `setWebhook`, `getMe` | users' texts and shared contacts, with `X-Telegram-Bot-Api-Secret-Token` |
 
 Nothing leaves your machine and nothing costs money. Payments stay pending until you pay, fail or expire them from
-the dashboard (or the JSON API). Pending payments also expire on their own once their time is up. Everything is kept in
-memory, so a restart starts empty.
+the dashboard (or the JSON API). Pending payments also expire on their own once their time is up. Payments and messages
+are kept in `laukpauk-mock.json`, so a restart (`make run` restarts the mock) still knows the orders placed before it.
+**Clear everything** on the dashboard empties it.
 
 ## Install
 
@@ -190,6 +191,7 @@ curl -s -X POST localhost:8090/mock/payments/$id/pay | jq
 | `TELEGRAM_WEBHOOK_SECRET_TOKEN` | | the backend's `TELEGRAM_WEBHOOK_SECRET_TOKEN`; `setWebhook` replaces it |
 | `WHATSAPP_AUTO_STATUS` | `1` | `0`: don't send `sent` and `delivered` after each message |
 | `AUTO_EXPIRE` | `1` | `0`: leave pending payments past their time alone |
+| `MOCK_DATA_FILE` | `laukpauk-mock.json` | where payments and messages are kept across restarts; empty: memory only |
 | `XENDIT_WEBHOOK_URL`, `KASERA_WEBHOOK_URL`, `DOKU_NOTIFICATION_URL`, `DOKU_TOKEN_URL`, `WHATSAPP_WEBHOOK_URL`, `TELEGRAM_WEBHOOK_URL` | from `BACKEND_URL` | one webhook URL on its own |
 
 The mock warns at startup about each secret left empty, since the backend refuses webhooks without them.

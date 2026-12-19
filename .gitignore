@@ -38,3 +38,4 @@ go.work.sum
 keys/
 laukpauk-mock.pid
 laukpauk-mock.log
+laukpauk-mock.json

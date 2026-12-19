@@ -55,6 +55,7 @@ func normalizePhone(phone string) string {
 func (q *telegramBot) add(m *telegramMessage) telegramMessage {
 	q.mu.Lock()
 	defer q.mu.Unlock()
+	changes.Add(1)
 	q.nextMessageID++
 	m.ID = q.nextMessageID
 	m.CreatedAt = time.Now()
@@ -65,6 +66,7 @@ func (q *telegramBot) add(m *telegramMessage) telegramMessage {
 func (q *telegramBot) setWebhookError(id int64, message string) {
 	q.mu.Lock()
 	defer q.mu.Unlock()
+	changes.Add(1)
 	for _, m := range q.messages {
 		if m.ID == id {
 			m.WebhookError = message
@@ -105,6 +107,7 @@ func (q *telegramBot) webhook() (url, secret string) {
 func (q *telegramBot) reset() {
 	q.mu.Lock()
 	defer q.mu.Unlock()
+	changes.Add(1)
 	q.messages = nil
 }
 
@@ -133,6 +136,7 @@ func (s *server) telegramMethod(w http.ResponseWriter, r *http.Request) {
 		s.telegram.mu.Lock()
 		s.telegram.webhookURL, s.telegram.secretToken = body.URL, body.SecretToken
 		s.telegram.mu.Unlock()
+		changes.Add(1)
 		s.logger.Info("telegram setWebhook", "url", body.URL)
 		writeJSON(w, http.StatusOK, map[string]any{"ok": true, "result": true, "description": "Webhook was set"})
 	case "getMe":
@@ -210,6 +214,7 @@ func (s *server) telegramInbound(phone, text string, shareContact bool) (telegra
 	s.telegram.nextUpdateID++
 	updateID := s.telegram.nextUpdateID
 	s.telegram.mu.Unlock()
+	changes.Add(1)
 	body, _ := json.Marshal(map[string]any{"update_id": updateID, "message": update})
 	url, secret := s.telegram.webhook()
 	event := "text"

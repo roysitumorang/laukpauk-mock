@@ -46,6 +46,8 @@ type config struct {
 	telegramSecretToken string // backend TELEGRAM_WEBHOOK_SECRET_TOKEN
 
 	autoExpire bool // expire pending payments past their expiry and tell the backend
+
+	dataFile string // where the state is kept across restarts; empty: memory only
 }
 
 func loadConfig() (*config, error) {
@@ -70,6 +72,10 @@ func loadConfig() (*config, error) {
 		telegramWebhookURL:    cmp.Or(os.Getenv("TELEGRAM_WEBHOOK_URL"), backendURL+"/v1/telegram/webhook"),
 		telegramSecretToken:   os.Getenv("TELEGRAM_WEBHOOK_SECRET_TOKEN"),
 		autoExpire:            os.Getenv("AUTO_EXPIRE") != "0",
+		dataFile:              "laukpauk-mock.json",
+	}
+	if value, ok := os.LookupEnv("MOCK_DATA_FILE"); ok {
+		c.dataFile = value
 	}
 	if value := os.Getenv("DOKU_PRIVATE_KEY"); value != "" {
 		key, err := parseRSAPrivateKey(value)
@@ -125,6 +131,12 @@ func main() {
 	s := &server{cfg: cfg, store: newStore(), logger: logger}
 	s.telegram = &telegramBot{webhookURL: cfg.telegramWebhookURL, secretToken: cfg.telegramSecretToken}
 	s.webhooks = newWebhookSender(s.store, logger)
+	if cfg.dataFile != "" {
+		if err := s.load(); err != nil {
+			logger.Error("MOCK_DATA_FILE " + cfg.dataFile + ": " + err.Error())
+			os.Exit(1)
+		}
+	}
 	for _, warning := range s.configWarnings() {
 		logger.Warn(warning)
 	}
@@ -141,6 +153,12 @@ func main() {
 	if cfg.autoExpire {
 		go s.expireLoop(ctx)
 	}
+	saved := make(chan struct{})
+	if cfg.dataFile != "" {
+		go s.saveLoop(ctx, saved)
+	} else {
+		close(saved)
+	}
 	go func() {
 		logger.Info("laukpauk-mock listening", "addr", cfg.addr, "dashboard", cfg.publicURL+"/")
 		if err := httpServer.ListenAndServe(); err != nil && !errors.Is(err, http.ErrServerClosed) {
@@ -152,6 +170,7 @@ func main() {
 	shutdownCtx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
 	defer cancel()
 	_ = httpServer.Shutdown(shutdownCtx)
+	<-saved
 }
 
 // configWarnings names the secrets left empty: the backend rejects the webhooks signed without them.

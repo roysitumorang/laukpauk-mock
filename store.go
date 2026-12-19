@@ -103,6 +103,7 @@ func randomDigits(n int) string {
 func (q *store) addPayment(p *payment) (*payment, bool) {
 	q.mu.Lock()
 	defer q.mu.Unlock()
+	changes.Add(1)
 	for _, existing := range q.payments {
 		if existing.Gateway == p.Gateway && existing.OrderID == p.OrderID && existing.Status == statusPending {
 			copied := *existing
@@ -146,6 +147,7 @@ func (q *store) findPayment(match func(*payment) bool) (*payment, error) {
 func (q *store) transition(id, status, failureReason string) (*payment, error) {
 	q.mu.Lock()
 	defer q.mu.Unlock()
+	changes.Add(1)
 	for _, p := range q.payments {
 		if p.ID != id {
 			continue
@@ -167,6 +169,7 @@ func (q *store) transition(id, status, failureReason string) (*payment, error) {
 func (q *store) revert(id string) {
 	q.mu.Lock()
 	defer q.mu.Unlock()
+	changes.Add(1)
 	for _, p := range q.payments {
 		if p.ID == id {
 			p.Status, p.SettledAt, p.FailureReason = statusPending, time.Time{}, ""
@@ -199,6 +202,7 @@ func (q *store) pendingExpired(now time.Time) []payment {
 func (q *store) addMessage(m *whatsappMessage) whatsappMessage {
 	q.mu.Lock()
 	defer q.mu.Unlock()
+	changes.Add(1)
 	m.CreatedAt = time.Now()
 	q.messages = append(q.messages, m)
 	return *m
@@ -207,6 +211,7 @@ func (q *store) addMessage(m *whatsappMessage) whatsappMessage {
 func (q *store) setMessageStatus(id, status string) {
 	q.mu.Lock()
 	defer q.mu.Unlock()
+	changes.Add(1)
 	for _, m := range q.messages {
 		if m.ID == id {
 			m.Status = status
@@ -232,6 +237,7 @@ func (q *store) allMessages(phone string) []whatsappMessage {
 func (q *store) addWebhook(entry webhookLog) {
 	q.mu.Lock()
 	defer q.mu.Unlock()
+	changes.Add(1)
 	q.webhooks = append(q.webhooks, entry)
 	if len(q.webhooks) > 500 {
 		q.webhooks = slices.Clone(q.webhooks[len(q.webhooks)-500:])
@@ -251,5 +257,6 @@ func (q *store) allWebhooks() []webhookLog {
 func (q *store) reset() {
 	q.mu.Lock()
 	defer q.mu.Unlock()
+	changes.Add(1)
 	q.payments, q.messages, q.webhooks = nil, nil, nil
 }

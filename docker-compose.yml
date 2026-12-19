@@ -9,8 +9,13 @@ services:
     environment:
       BACKEND_URL: ${BACKEND_URL:-http://host.docker.internal:8080}
       DOKU_PRIVATE_KEY_FILE: /keys/doku_private.pem
+      MOCK_DATA_FILE: /data/laukpauk-mock.json
     volumes:
       - ./keys:/keys:ro
+      - mock-data:/data
     extra_hosts:
       - "host.docker.internal:host-gateway"
     restart: unless-stopped
+
+volumes:
+  mock-data:
