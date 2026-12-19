@@ -5,6 +5,7 @@ import (
 	"crypto/sha256"
 	"encoding/hex"
 	"encoding/json/v2"
+	"errors"
 	"net/http"
 	"strconv"
 	"strings"
@@ -168,11 +169,16 @@ func (s *server) kaseraSimulatePayment(w http.ResponseWriter, r *http.Request) {
 	if body.Outcome == "failed" {
 		status = statusFailed
 	}
-	if err = s.settle(p.ID, status, ""); err == errNotPayable {
+	err = s.settle(p.ID, status, "")
+	switch {
+	case errors.Is(err, errNotPayable):
 		kaseraError(w, http.StatusConflict, "not_payable", "the checkout is no longer payable")
 		return
-	} else if err != nil {
+	case err != nil:
+		// the backend gets this as the simulation's error, so the app shows why
 		s.logger.Warn("kasera simulate payment", "error", err)
+		kaseraError(w, http.StatusBadGateway, "webhook_failed", "laukpauk-mock: "+err.Error())
+		return
 	}
 	writeJSON(w, http.StatusOK, map[string]string{"status": status})
 }

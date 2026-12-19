@@ -128,6 +128,9 @@ the backend the same way.
 Notes by gateway:
 
 - DOKU has no failed payments, and sends nothing when a VA expires; the backend expires those orders itself.
+- When the backend doesn't take a webhook (wrong `BACKEND_URL`, a secret that doesn't match, the backend down), the
+  payment stays pending and the error shows on the dashboard; the app's "simulate payment" shows it too. Fix the
+  setting and try again. Payments that expire on their own stay expired: the backend expires its orders anyway.
 - When the backend cancels an order, Xendit payment requests and DOKU VAs show as `canceled`.
 
 ### WhatsApp
@@ -155,7 +158,7 @@ The same actions are available for scripts and end-to-end tests:
 | --- | --- |
 | `GET /mock/payments?order_id=&gateway=&status=` | lists payments, newest first |
 | `GET /mock/payments/{id}` | one payment |
-| `POST /mock/payments/{id}/pay`, `/fail`, `/expire` | settles a pending payment and sends the webhook; `{"failure_reason": "..."}` optional for fail. 409 when it's no longer pending; `webhook_error` when the backend refused the webhook |
+| `POST /mock/payments/{id}/pay`, `/fail`, `/expire` | settles a pending payment and sends the webhook; `{"failure_reason": "..."}` optional for fail. 409 when it's no longer pending; 502 when the backend didn't take the webhook (the payment stays pending, so you can try again) |
 | `GET /mock/whatsapp/messages?phone=6281234567890` | messages to or from a number, newest first |
 | `POST /mock/whatsapp/inbound` `{"from": "6281234567890", "text": "..."}` | a user's text to the business number |
 | `GET /mock/telegram/messages?phone=6281234567890` | that user's chat with the bot, newest first |

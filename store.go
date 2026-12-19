@@ -163,6 +163,17 @@ func (q *store) transition(id, status, failureReason string) (*payment, error) {
 	return nil, errNotFound
 }
 
+// revert puts a payment settled by transition back to pending (the backend didn't take its webhook).
+func (q *store) revert(id string) {
+	q.mu.Lock()
+	defer q.mu.Unlock()
+	for _, p := range q.payments {
+		if p.ID == id {
+			p.Status, p.SettledAt, p.FailureReason = statusPending, time.Time{}, ""
+		}
+	}
+}
+
 func (q *store) allPayments() []payment {
 	q.mu.Lock()
 	defer q.mu.Unlock()

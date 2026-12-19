@@ -141,10 +141,6 @@ func (s *server) dashboardPaymentAction(w http.ResponseWriter, r *http.Request) 
 	case errors.Is(err, errNotFound), errors.Is(err, errNotPayable):
 		redirectBack(w, r, err.Error(), true)
 	default:
-		if p, _ := s.store.payment(r.PathValue("id")); p != nil && p.Status == status {
-			redirectBack(w, r, "Payment "+status+", but the webhook failed: "+err.Error(), true)
-			return
-		}
 		redirectBack(w, r, err.Error(), true)
 	}
 }

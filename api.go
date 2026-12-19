@@ -33,7 +33,7 @@ func (s *server) apiPayment(w http.ResponseWriter, r *http.Request) {
 }
 
 // apiPaymentAction pays, fails or expires a pending payment and sends the webhook: 200 with the payment, and
-// webhook_error when the backend didn't take it; 409 when the payment is no longer pending.
+// 502 when the backend didn't take the webhook (the payment stays pending); 409 when it's no longer pending.
 func (s *server) apiPaymentAction(w http.ResponseWriter, r *http.Request) {
 	status, ok := paymentActions[r.PathValue("action")]
 	if !ok {
@@ -53,16 +53,16 @@ func (s *server) apiPaymentAction(w http.ResponseWriter, r *http.Request) {
 		writeJSON(w, http.StatusConflict, map[string]string{"message": err.Error()})
 		return
 	}
-	p, _ := s.store.payment(r.PathValue("id"))
-	response := map[string]any{"data": p}
-	if err != nil {
-		if p == nil || p.Status == statusPending {
-			writeJSON(w, http.StatusBadRequest, map[string]string{"message": err.Error()})
-			return
-		}
-		response["webhook_error"] = err.Error()
+	if errors.Is(err, errWebhookRefused) {
+		writeJSON(w, http.StatusBadGateway, map[string]string{"message": err.Error()})
+		return
 	}
-	writeJSON(w, http.StatusOK, response)
+	if err != nil {
+		writeJSON(w, http.StatusBadRequest, map[string]string{"message": err.Error()})
+		return
+	}
+	p, _ := s.store.payment(r.PathValue("id"))
+	writeJSON(w, http.StatusOK, map[string]any{"data": p})
 }
 
 func (s *server) apiWhatsappMessages(w http.ResponseWriter, r *http.Request) {

@@ -236,7 +236,8 @@ func (s *server) expireLoop(ctx context.Context) {
 			return
 		case now := <-ticker.C:
 			for _, payment := range s.store.pendingExpired(now) {
-				if err := s.settle(payment.ID, statusExpired, ""); err != nil {
+				// expired stays expired even when the backend misses the webhook: it expires its orders itself
+				if err := s.settleAndNotify(payment.ID, statusExpired, ""); err != nil {
 					s.logger.Warn("auto expire", "payment", payment.ID, "error", err)
 				}
 			}

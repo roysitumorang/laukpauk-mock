@@ -62,8 +62,28 @@ func truncate(s string, n int) string {
 	return s[:n] + "…"
 }
 
-// settle moves a pending payment to status (paid, failed or expired) and sends the gateway's webhook for it.
+// errWebhookRefused wraps a webhook the backend didn't take: the payment stays pending, so it can be tried again
+// once the backend or the settings are fixed.
+var errWebhookRefused = errors.New("the backend didn't take the webhook, so the payment stays pending")
+
+// settle moves a pending payment to status (paid, failed or expired) and sends the gateway's webhook for it. When
+// the backend doesn't take the webhook, the payment goes back to pending and the error wraps errWebhookRefused.
 func (s *server) settle(id, status, failureReason string) error {
+	err := s.settleAndNotify(id, status, failureReason)
+	var refused webhookError
+	if errors.As(err, &refused) {
+		s.store.revert(id)
+		return fmt.Errorf("%w: %s", errWebhookRefused, refused.err)
+	}
+	return err
+}
+
+// webhookError is a webhook that failed to reach the backend or that the backend refused.
+type webhookError struct{ err error }
+
+func (q webhookError) Error() string { return q.err.Error() }
+
+func (s *server) settleAndNotify(id, status, failureReason string) error {
 	current, err := s.store.payment(id)
 	if err != nil {
 		return err
@@ -80,14 +100,16 @@ func (s *server) settle(id, status, failureReason string) error {
 	}
 	switch p.Gateway {
 	case gatewayXendit:
-		return s.xenditWebhook(p)
+		err = s.xenditWebhook(p)
 	case gatewayKasera:
-		return s.kaseraWebhook(p)
+		err = s.kaseraWebhook(p)
 	case gatewayDoku:
 		if p.Status == statusPaid {
-			return s.dokuNotify(p)
+			err = s.dokuNotify(p) // DOKU sends nothing when a VA expires; the backend expires the order itself
 		}
-		return nil // DOKU sends nothing when a VA expires; the backend expires the order itself
+	}
+	if err != nil {
+		return webhookError{err}
 	}
 	return nil
 }
