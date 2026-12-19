@@ -36,3 +36,5 @@ go.work.sum
 # the built binary and generated keys
 /laukpauk-mock
 keys/
+laukpauk-mock.pid
+laukpauk-mock.log
