@@ -7,6 +7,7 @@ import (
 	"io"
 	"log/slog"
 	"net/http"
+	"strings"
 	"time"
 )
 
@@ -50,7 +51,12 @@ func (q *webhookSender) send(gateway, event, method, url string, headers map[str
 	q.store.addWebhook(entry)
 	q.logger.Info("webhook", "gateway", gateway, "event", event, "status", resp.StatusCode)
 	if resp.StatusCode < 200 || resp.StatusCode >= 300 {
-		return resp.StatusCode, answer, fmt.Errorf("the backend answered %d: %s", resp.StatusCode, truncate(string(answer), 200))
+		// the URL and the answer's body tell a wrong BACKEND_URL (another server, an empty body) from the backend's refusal
+		body := strings.TrimSpace(truncate(string(answer), 200))
+		if body == "" {
+			body = "(empty body: is BACKEND_URL the laukpauk backend?)"
+		}
+		return resp.StatusCode, answer, fmt.Errorf("%s %s answered %d: %s", method, url, resp.StatusCode, body)
 	}
 	return resp.StatusCode, answer, nil
 }
